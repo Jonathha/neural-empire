@@ -13,16 +13,16 @@ function internet() {
   let bio = staffer
     ? line(
         stat(esc(staffer.name), roles[staffer.role] + " • " + esc(s.name)),
-        btn("Mensagem", "dm(" + s.team.indexOf(staffer) + ")"),
+        contact(s.team.indexOf(staffer)),
       ) +
       "<p>" +
-      esc((staffer.bio ??= employeeLine(staffer))) +
+      esc(employeeLine(staffer)) +
       "</p>"
     : "";
   return (
     '<div class="feed" style="--accent:' +
     (["#70cfff", "#ff945b", "#ff8686", "#c1a8ff", "#ffd871", "#a7b0ff"][net] ||
-      "#baf573") +
+      "#57efcf") +
     '"><div class="rail">' +
     ["Todas", ...channels]
       .map((n, i) =>
@@ -45,22 +45,23 @@ function internet() {
         ),
       )
       .join("") +
-    "</div><p>Publicando como " +
-    esc(a) +
-    " • " +
-    fans(s.followers[account]) +
-    ' seguidores</p><form onsubmit="event.preventDefault();publish()"><textarea maxlength="800" required id="body" oninput="drafts[account]=this.value" placeholder="O que está acontecendo?">' +
-    esc(drafts[account]) +
-    '</textarea><div class="row">' +
-    sel("attach", "Anexar", [
-      "Sem anexo",
-      ...s.models.map((m) => esc(m.name)),
-    ]) +
-    '<button class="go">Publicar em ' +
-    channels[Math.max(0, net)] +
-    '</button></div></form><form class="row" onsubmit="event.preventDefault();filter=val(\'search\');refresh()"><input id="search" placeholder="Buscar autor ou assunto" value="' +
-    esc(filter) +
-    '"><button>Buscar</button></form>' +
+    "</div>" +
+    (staffer
+      ? btn("Voltar ao feed", "filter='';refresh()")
+      : '<div class="composer">' +
+        sel(
+          "update",
+          "Comunicado de " + esc(a),
+          updates().map(([label]) => label),
+        ) +
+        '<p id="copy">' +
+        esc(updates()[0][1]) +
+        "</p>" +
+        go(
+          icon("send") + "Publicar em " + channels[Math.max(0, net)],
+          "publish()",
+        ) +
+        "</div>") +
     (list
       .slice(0, 75)
       .map(
@@ -81,7 +82,12 @@ function internet() {
             "vote(" + p.i + ")",
             p.voted ? "active" : "",
           ) +
-          btn("Responder", "reply(" + p.i + ")") +
+          (p.id < 0 && !p.answered
+            ? btn("Responder", "chooseReply(" + p.i + ")") +
+              '<div id="reply' +
+              p.i +
+              '"></div>'
+            : "") +
           p.comments
             .map((c) => "<blockquote>" + esc(c) + "</blockquote>")
             .join("") +
@@ -91,19 +97,25 @@ function internet() {
     "</div></div>"
   );
 }
+main.addEventListener("change", (e) => {
+  if (e.target.id === "update")
+    $("#copy").textContent = updates()[v("update")][1];
+});
 function publish() {
-  if (!val("body")) return;
-  let m = s.models[v("attach") - 1];
-  post(
-    Math.max(0, net),
-    account ? s.name : s.owner,
-    val("body") +
-      (m ? "\n" + m.name + " • " + m.score.toFixed(1) + " pontos" : ""),
-    account,
-  );
-  drafts[account] = "";
+  const body = updates()[v("update")]?.[1];
+  if (!body) return;
+  net = Math.max(0, net);
+  if (
+    s.posts.some(
+      (p) =>
+        p.n === net && p.id === account && p.body === body && p.d === s.day,
+    )
+  )
+    return toast("Comunicado já publicado hoje.");
+  post(net, account ? s.name : s.owner, body, account);
   filter = "";
   refresh();
+  toast("Publicado em " + channels[net]);
 }
 function item(i) {
   return s.posts.concat(s.archive)[i];
@@ -114,12 +126,61 @@ function vote(i) {
   p.likes += p.voted ? 1 : -1;
   refresh();
 }
-function reply(i) {
-  let r = prompt("Resposta como " + (account ? s.name : s.owner));
-  if (r?.trim()) {
-    item(i).comments.push(
-      (account ? s.name : s.owner) + " • " + r.slice(0, 500),
+function replyText(p) {
+  if (/contratando/i.test(p.body))
+    return (
+      "Nossa equipe em " +
+      s.city +
+      " tem " +
+      s.team.length +
+      " pessoas. Estamos avaliando candidatos."
     );
-    refresh();
+  const model = s.models.find((m) => m.live && p.body.includes(m.name));
+  if (model) {
+    if (/peso|quantiza|localmente/i.test(p.body))
+      return model.open
+        ? "Os pesos de " + model.name + " estão abertos."
+        : "Ainda não liberamos os pesos de " + model.name + ".";
+    if (/fila|limite/i.test(p.body))
+      return (
+        "O limite atual é de " +
+        model.limit +
+        " mensagens por dia. A carga do serviço está em " +
+        Math.round((s.load || 0) * 100) +
+        "%."
+      );
+    return (
+      "Nos nossos testes, " +
+      model.name +
+      " alcançou " +
+      model.score.toFixed(1) +
+      " pontos de média."
+    );
   }
+  if (s.job) return updates()[0][1];
+  if (!s.models.length)
+    return "Estamos acompanhando o mercado enquanto preparamos nosso primeiro modelo.";
+  return (
+    "Estamos acompanhando a discussão. Nosso último modelo treinado foi " +
+    s.models[0].name +
+    "."
+  );
+}
+function chooseReply(i) {
+  const box = $("#reply" + i);
+  box.innerHTML = box.innerHTML
+    ? ""
+    : '<div class="composer"><p>' +
+      esc(replyText(item(i))) +
+      "</p>" +
+      go("Enviar resposta", "reply(" + i + ")") +
+      "</div>";
+}
+function reply(i) {
+  const p = item(i);
+  if (p.answered || p.id >= 0) return;
+  const body = replyText(p);
+  p.comments.push((account ? s.name : s.owner) + " • " + body);
+  p.answered = true;
+  refresh();
 }

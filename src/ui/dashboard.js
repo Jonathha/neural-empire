@@ -1,12 +1,21 @@
-function welcome() {
+function welcome(setup = false) {
   speed = 0;
   page = "Fundação";
   $("nav").innerHTML = $("header").innerHTML = $("aside").innerHTML = "";
-  main.className = "start";
+  syncFullscreen();
+  main.className = setup ? "start" : "title";
+  if (!setup) {
+    main.innerHTML =
+      '<div class="brand"><svg viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="5"><path d="M4 36V16L16 4l28 32 12-12V4M16 36V20l14 16M44 4v16L30 4"/></svg> Simulador de IA</div>' +
+      "<h1>NEURAL<br><em>EMPIRE</em></h1>" +
+      go(icon("play") + "Nova partida" + icon("arrow-right"), "welcome(true)") +
+      btn(icon("folder-open") + "Importar partida", "restore()");
+    lucide.createIcons();
+    return;
+  }
   main.innerHTML =
-    '<section><small class="green">NE / 01　 •　 SIMULADOR DE IA</small><h1>NEURAL<br><em>EMPIRE</em></h1><p>Funde um laboratório. Conquiste o mercado mundial de inteligência artificial.</p><form onsubmit="event.preventDefault();found()"><div class="grid">' +
-    input("company", "Empresa", "Guarly AI") +
-    input("founder", "Fundador", "Jonatha") +
+    '<section><h2>Nova empresa</h2><form onsubmit="event.preventDefault();found()"><div class="grid">' +
+    input("company", "Empresa", "Nexus AI") +
     input("city", "Sede", "São Paulo") +
     sel("mode", "Campanha", [
       "Histórica · 2022",
@@ -14,7 +23,6 @@ function welcome() {
       "Atualidade · 2026",
       "Sandbox",
     ]) +
-    "</div>" +
     sel(
       "origin",
       "Origem do capital",
@@ -23,11 +31,10 @@ function welcome() {
       ),
       4,
     ) +
-    '<div hidden id="custom">' +
+    '</div><div hidden id="custom">' +
     num("initial", "US$ milhões", 500, 1, 100000) +
     '</div><p id="desc"></p><button class="wide go">Fundar empresa　→</button></form>' +
-    btn("Importar partida", "restore()") +
-    (s ? btn("Voltar", "show()") : "") +
+    btn("Voltar", s ? "show()" : "welcome()") +
     "</section>";
   $("#origin").onchange = () => {
     $("#custom").hidden = v("origin") !== 6;
@@ -39,10 +46,10 @@ function welcome() {
   $("#origin").onchange();
 }
 function found() {
-  if (!val("company") || !val("founder")) return;
+  if (!val("company") || !val("city")) return;
   start(
     val("company"),
-    val("founder"),
+    "Direção",
     v("origin"),
     v("mode"),
     v("initial"),
@@ -52,17 +59,17 @@ function found() {
 }
 function reset() {
   speed = 0;
-  drafts = ["", ""];
+  view = -1;
   candidate = null;
-  account = net = 0;
+  account = 0;
+  net = -1;
   filter = "";
   build();
   show();
-  toast("Abra o laboratório para criar seu modelo.");
 }
-function hud() {
+function hud(tickOnly = false) {
   let j = s.job;
-  $("header").innerHTML =
+  const metrics =
     stat("NE / " + esc(s.city.slice(0, 12)), esc(s.name.slice(0, 16))) +
     stat("Caixa US$", money(s.cash)) +
     '<div class="optional">' +
@@ -70,18 +77,25 @@ function hud() {
     "</div>" +
     stat("Usuários", fans(s.users)) +
     stat("GPUs", fans(s.gpus)) +
-    stat(page || !speed ? "Pausado" : speed + "×", date()) +
-    '<div class="row">' +
-    [0, 1, 5, 30]
-      .map((i) =>
-        btn(
-          i ? i + "×" : icon("pause"),
-          "play(" + i + ")",
-          speed === i ? "active" : "",
-        ),
-      )
-      .join("") +
-    "</div>";
+    stat(page || !speed ? "Pausado" : speed + "×", date());
+  if (tickOnly) {
+    $(".metrics").innerHTML = metrics;
+  } else {
+    $("header").innerHTML =
+      '<div class="metrics">' +
+      metrics +
+      '</div><div class="row">' +
+      [0, 1, 5, 30]
+        .map((i) =>
+          btn(
+            i ? i + "×" : icon("pause"),
+            "play(" + i + ")",
+            speed === i ? "active" : "",
+          ),
+        )
+        .join("") +
+      "</div>";
+  }
   $("aside").innerHTML = page
     ? ""
     : j
@@ -99,8 +113,11 @@ function hud() {
         );
   $("aside").onclick = () =>
     show(!j && s.users && s.models[0].live ? "Arena" : "Laboratório");
+  if (tickOnly) return;
   $("nav").innerHTML = Object.entries(menu)
-    .map(([p, i]) => btn(icon(i) + p, link(p), p === page ? "active" : ""))
+    .map(([p, i]) =>
+      btn(icon(i) + p, link(p), p === (page || "Estúdio") ? "active" : ""),
+    )
     .join("");
   lucide.createIcons();
 }
@@ -111,26 +128,38 @@ function play(i) {
 }
 function show(p = "") {
   if (p === "Estúdio") {
+    dirty = true;
     zoom = 1;
     angle = 0.62;
     pan = tilt = 0;
     p = "";
   }
-  if (p !== page) view = -1;
+  if (p !== page) {
+    view = -1;
+    $("output").textContent = "";
+    if (page === "Internet") filter = "";
+  }
   page = p;
+  syncFullscreen();
   main.className = "";
   main.innerHTML = p
     ? '<div class="bar"><h2>' +
       icon(menu[p]) +
-      "　" +
       p +
       "</h2>" +
-      btn(icon("x"), "show()") +
+      '<button aria-label="Fechar" onclick="show()">' +
+      icon("x") +
+      "</button>" +
       "</div><section>" +
       screens[p]() +
       "</section>"
     : "";
   main.scrollTop = 0;
+  if (p === "Internet") {
+    const rail = $(".rail");
+    rail.scrollLeft =
+      rail.querySelector(".active").offsetLeft - rail.offsetLeft;
+  }
   hud();
   save();
 }

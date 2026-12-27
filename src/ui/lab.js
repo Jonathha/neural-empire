@@ -131,17 +131,5 @@ function release(i) {
     product: $("#product").selectedOptions[0].textContent,
   });
   if (!m.live) launch(m);
-  else
-    post(
-      0,
-      s.name,
-      m.name +
-        " • novo plano de " +
-        money(m.price) +
-        " com " +
-        m.limit +
-        " mensagens/dia.",
-      1,
-    );
   show();
 }

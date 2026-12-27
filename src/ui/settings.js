@@ -1,20 +1,34 @@
 function settings() {
   return (
     '<p>Arraste para girar. Use pinça ou roda para aproximar. Shift + arrastar desloca a câmera. Estúdio retorna à posição inicial. Os menus pausam a partida.</p><div class="row">' +
-    btn("Tela cheia", "full()") +
     btn(muted ? "Ativar som" : "Silenciar", "muted=!muted;refresh()") +
     btn("Exportar partida", "backup()") +
     btn("Importar", "restore()") +
-    btn("Nova empresa", "welcome()") +
+    btn("Nova empresa", "welcome(true)") +
     "</div><p>Simulação local. Projetos, publicações, resultados e investimentos são fictícios. Uma nova empresa substitui o salvamento automático.</p>"
   );
 }
-function full() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else
-    document.documentElement
-      .requestFullscreen?.()
-      .catch(() => toast("Tela cheia indisponível"));
+function syncFullscreen() {
+  if (document.body.classList.contains("home") !== (page === "Fundação"))
+    dirty = true;
+  const active = document.fullscreenElement || document.webkitFullscreenElement;
+  const enabled =
+    document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
+  $("#fullscreen").hidden =
+    !!active || (!!page && page !== "Fundação") || !enabled;
+  document.body.classList.toggle("home", page === "Fundação");
+  document.body.classList.toggle("panel", !!page && page !== "Fundação");
+}
+document.addEventListener("fullscreenchange", syncFullscreen);
+document.addEventListener("webkitfullscreenchange", syncFullscreen);
+async function full() {
+  const root = document.documentElement;
+  try {
+    await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    syncFullscreen();
+  } catch {
+    toast("Tela cheia indisponível neste navegador.");
+  }
 }
 function backup() {
   let a = document.createElement("a");
@@ -58,7 +72,7 @@ function restore() {
         typeof data.cash !== "number"
       )
         throw Error();
-      s = data;
+      s = migrate(data);
       reset();
     } catch {
       toast("Partida inválida");

@@ -11,19 +11,20 @@ const screens = {
   Sistema: settings,
 };
 try {
-  s = JSON.parse(localStorage.getItem(storage));
+  s = migrate(JSON.parse(localStorage.getItem(storage)));
 } catch {}
 build();
 onresize();
-draw(0);
 if (s) show();
 else welcome();
+draw(0);
 onkeydown = (e) => {
   if (e.key === "Escape" && s) show();
+  else if (e.key === "Escape" && page === "Fundação") welcome();
 };
 setInterval(() => {
   if (!s || !speed || page || document.hidden) return;
   for (let i = 0; i < speed && speed; i++) tick();
-  hud();
+  hud(true);
   save();
 }, 1100);

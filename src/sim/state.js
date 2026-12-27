@@ -1,7 +1,7 @@
 let s = null,
   speed = 0,
   page = "",
-  net = 0,
+  net = -1,
   account = 0;
 const origins = [
     "Independente",
@@ -100,6 +100,7 @@ function person(i) {
 function start(name, owner, o, mode, custom, city) {
   let count = [2, 7, 14, 21, 56, 88, 8][o];
   s = {
+    identityVersion: 2,
     name,
     owner,
     city,
@@ -145,8 +146,21 @@ function start(name, owner, o, mode, custom, city) {
     "r/MachineLearning",
     "Quais laboratórios estão contratando em " + city + "?",
   );
-  post(0, owner, "Hoje começa a história da " + name + ".", 0);
   s.messages.push(
     "Capital • Quatro propostas de investimento disponíveis para análise.",
   );
+}
+
+// Retire the prefilled identities in v1 saves, including cached feed entries.
+function migrate(data) {
+  if (!data || data.identityVersion) return data;
+  const replacements = [];
+  if (data.owner === "Jonatha") replacements.push([data.owner, "Direção"]);
+  if (data.name === "Guarly AI") replacements.push([data.name, "Nexus AI"]);
+  data.identityVersion = 2;
+  return JSON.parse(JSON.stringify(data), (_, value) => {
+    if (typeof value !== "string") return value;
+    for (const [from, to] of replacements) value = value.replaceAll(from, to);
+    return value;
+  });
 }

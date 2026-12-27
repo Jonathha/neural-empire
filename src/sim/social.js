@@ -87,3 +87,79 @@ function social() {
       : "Leo • Ainda prefiro " + r.name + ".",
   );
 }
+
+// Only offer milestones that still apply to the current game.
+function updates() {
+  const options = [];
+  const j = s.job,
+    m = s.models[0];
+  if (j) {
+    const progress = Math.floor((100 * j.done) / j.days);
+    options.push([
+      j.paused ? "Treino suspenso" : "Treinamento",
+      (j.paused ? "Pausamos o treino de " : "Estamos treinando ") +
+        j.name +
+        ". Já completamos " +
+        progress +
+        "% do treinamento.",
+    ]);
+  } else if (!m) {
+    options.push([
+      "Fundação",
+      "Abrimos nosso laboratório em " +
+        s.city +
+        "! Estamos preparando o primeiro modelo.",
+    ]);
+  }
+  if (m && !m.live)
+    options.push([
+      "Avaliação",
+      "Concluímos o treino de " +
+        m.name +
+        ". A média nos quatro testes foi de " +
+        m.score.toFixed(1) +
+        " pontos.",
+    ]);
+  const live = s.models.find((model) => model.live);
+  if (live) {
+    options.push([
+      "Produto",
+      live.name +
+        " está disponível como " +
+        live.product +
+        (live.open ? " com pesos abertos." : "."),
+    ]);
+    options.push([
+      "Plano",
+      live.name +
+        " oferece " +
+        fans(live.limit) +
+        " mensagens por dia" +
+        (live.price
+          ? " por " + money(live.price) + " ao mês."
+          : " sem mensalidade."),
+    ]);
+    if (live.users)
+      options.push([
+        "Comunidade",
+        "Já são " +
+          fans(live.users) +
+          " usuários de " +
+          live.name +
+          ". Obrigado pelo apoio!",
+      ]);
+  }
+  if (s.research)
+    options.push([
+      "Pesquisa",
+      "Estamos pesquisando " +
+        tech[s.research.i] +
+        " para os próximos modelos.",
+    ]);
+  if (s.tech.length)
+    options.push([
+      "Descoberta",
+      "Concluímos a pesquisa de " + tech[s.tech.at(-1)] + "!",
+    ]);
+  return options;
+}

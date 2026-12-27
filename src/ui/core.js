@@ -63,8 +63,7 @@ const menu = {
   Caixa: "mail",
   Sistema: "settings",
 };
-let drafts = ["", ""],
-  timer,
+let timer,
   audioCtx,
   muted = false,
   storage = "neural-empire-v1",

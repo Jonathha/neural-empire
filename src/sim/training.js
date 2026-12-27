@@ -59,17 +59,6 @@ function launch(m) {
   m.users = 100 + Math.round(s.followers[1] * 0.06);
   s.rep = clamp(s.rep + (m.score - best()) * 0.28 + 4);
   post(
-    0,
-    s.name,
-    m.name +
-      " já está disponível! " +
-      m.product +
-      " • " +
-      money(m.price) +
-      "/mês.",
-    1,
-  );
-  post(
     1,
     "r/LocalLLaMA",
     m.name +
